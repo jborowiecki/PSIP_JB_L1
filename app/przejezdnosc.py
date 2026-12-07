@@ -22,16 +22,19 @@ MARKER = 'psip_passability_v1'
 DEFAULT_CONFIG = Path(__file__).parent / 'config/przejezdnosc_wagi.json'
 
 
+# Wykonuje SQL kursorem psycopg2 i opcjonalnie pobiera wynik.
 def q(connection, statement, params=None):
     with connection.cursor() as cursor:
         cursor.execute(statement, params)
         return cursor.fetchall() if cursor.description else None
 
 
+# Buduje bezpiecznie cytowany identyfikator SQL przez psycopg2.sql.Identifier.
 def ident(*parts):
     return sql.Identifier(*parts)
 
 
+# Sprawdza konfigurację normalizacji, kompletność kryteriów i poprawność wag.
 def validate_config(config, layers):
     if config['denominator'] != 'all_present_layers_including_zero_weights':
         raise ValueError('Nieobsługiwany mianownik indeksu.')
@@ -50,6 +53,7 @@ def validate_config(config, layers):
         raise ValueError('Niepoprawny zakres analizy wrażliwości.')
 
 
+# Sprawdza normalizację, IPT i transformację geometrii przez SQL.
 def verify_grid(connection, res, layers, model, weights):
     """Niezależne przeliczenie SQL z surowych miar i maksimów źródłowych."""
     table = f'h3_r{res}'
@@ -69,12 +73,14 @@ def verify_grid(connection, res, layers, model, weights):
     checks.append(sql.SQL('a.liczba_kryteriow<>{}').format(sql.Literal(model['denominator'])))
     checks.append(sql.SQL('a.ipt_min_wrazliwosc IS NULL OR a.ipt_max_wrazliwosc IS NULL OR a.ipt_min_wrazliwosc>a.ipt+1e-12 OR a.ipt_max_wrazliwosc<a.ipt-1e-12'))
     maxima = sql.SQL(',').join(sql.SQL('MAX({}) {}').format(ident(layer['kolumna']), ident(f'm{j}')) for j, layer in enumerate(layers))
+    # SQL: odczyt.
     mismatches = q(connection, sql.SQL('''WITH m AS (SELECT {maxima} FROM {source})
         SELECT COUNT(*) FROM {source} s FULL JOIN {working} a USING(h3_id) CROSS JOIN m
         WHERE s.h3_id IS NULL OR a.h3_id IS NULL OR {checks}''').format(
             maxima=maxima, source=ident('analiza', table), working=ident(WORK, table), checks=sql.SQL(' OR ').join(checks)))[0][0]
     if mismatches:
         raise AssertionError(f'Niezgodność normalizacji lub IPT r{res}: {mismatches}')
+    # SQL: odczyt.
     mismatches = q(connection, sql.SQL('''SELECT COUNT(*) FROM {working} a FULL JOIN {result} b USING(h3_id)
         WHERE a.h3_id IS NULL OR b.h3_id IS NULL OR
             (to_jsonb(a)-'geom') IS DISTINCT FROM (to_jsonb(b)-'geom') OR
@@ -86,6 +92,7 @@ def verify_grid(connection, res, layers, model, weights):
         raise AssertionError(f'Niezgodność transformacji r{res}: {mismatches}')
 
 
+# Oblicza i zapisuje IPT dla siatek H3 r7, r8 i r9.
 def analyze(connection, config, config_hash):
     if not q(connection, "SELECT pg_try_advisory_xact_lock(hashtext('psip_lab2_bdot'))")[0][0]:
         raise RuntimeError('Trwa inna analiza lub import BDOT10K. Spróbuj po zakończeniu.')
@@ -100,10 +107,12 @@ def analyze(connection, config, config_hash):
     for schema in [WORK, RESULT]:
         q(connection, sql.SQL('DROP SCHEMA IF EXISTS {} CASCADE').format(ident(schema)))
         q(connection, sql.SQL('CREATE SCHEMA {}').format(ident(schema)))
+    # SQL: tworzenie obiektów bazy.
     q(connection, '''CREATE TABLE przejezdnosc.kryteria (
         resolution smallint, warstwa text, nazwa text, kolumna text, jednostka text,
         waga double precision CHECK(waga BETWEEN -1 AND 1), maksimum double precision,
         uwzglednione boolean, uzasadnienie text, PRIMARY KEY(resolution,warstwa))''')
+    # SQL: tworzenie obiektów bazy.
     q(connection, '''CREATE TABLE przejezdnosc.wrazliwosc (
         resolution smallint, warstwa text, mnoznik double precision, waga_bazowa double precision,
         waga_wariantu double precision, ograniczona boolean, rzeczywista_zmiana boolean,
@@ -115,12 +124,14 @@ def analyze(connection, config, config_hash):
     weights = [config['criteria'][layer['warstwa']]['weight'] for layer in layers]
     columns = [layer['kolumna'] for layer in layers]
     for res in [7, 8, 9]:
+        # SQL: odczyt.
         name = f'h3_r{res}'
         q(connection, sql.SQL('LOCK TABLE {} IN SHARE MODE').format(ident('analiza', name)))
         records = q(connection, sql.SQL('SELECT h3_id,{} FROM {} ORDER BY h3_id').format(
             sql.SQL(',').join(map(ident, columns)), ident('analiza', name)))
         model = calculate([list(row[1:]) for row in records], weights)
         variation = sensitivity(model, weights, config['sensitivity_fraction'])
+        # SQL: odczyt, tworzenie obiektów bazy.
         q(connection, sql.SQL('CREATE TABLE {} AS SELECT h3_id,resolution,cell_area_m2,{},geom FROM {}').format(
             ident(WORK, name), sql.SQL(',').join(map(ident, columns)), ident('analiza', name)))
         extra = [('n_'+col, 'double precision') for col in columns] + [('wk_'+col, 'double precision') for col in columns]
@@ -133,12 +144,14 @@ def analyze(connection, config, config_hash):
         updates = [(row[0], *model['normalized'][i], *model['contributions'][i], model['scores'][i],
                     model['denominator'], nonzero, variation['low'][i], variation['high'][i], variation['stable'][i])
                    for i, row in enumerate(records)]
+        # SQL: zmiana struktury.
         with connection.cursor() as cursor:
             command = sql.SQL('UPDATE {table} t SET {assign} FROM (VALUES %s) AS v({cols}) WHERE t.h3_id=v.h3_id').format(
                 table=ident(WORK, name), assign=sql.SQL(',').join(sql.SQL('{0}=v.{0}').format(ident(c)) for c, _ in extra),
                 cols=sql.SQL(',').join(map(ident, ['h3_id'] + [c for c, _ in extra])))
             execute_values(cursor, command.as_string(connection), updates, page_size=200)
         q(connection, sql.SQL('ALTER TABLE {} ADD PRIMARY KEY(h3_id)').format(ident(WORK, name)))
+        # SQL: odczyt, tworzenie obiektów bazy, zmiana struktury.
         q(connection, sql.SQL('CREATE INDEX ON {} USING gist(geom)').format(ident(WORK, name)))
         selected = ['h3_id', 'resolution', 'cell_area_m2'] + columns + [c for c, _ in extra]
         q(connection, sql.SQL('CREATE TABLE {} AS SELECT {}, ST_Transform(geom,3857)::geometry(MultiPolygon,3857) geom FROM {}').format(
@@ -156,6 +169,7 @@ def analyze(connection, config, config_hash):
               (res, layers[j]['warstwa'], scenario['factor'], weights[j], scenario['weight'],
                scenario['clipped'], scenario['changed'], scenario['mean_abs_delta'], scenario['max_abs_delta'],
                scenario['sign_changes'], scenario['spearman']))
+        # Niezależnie sprawdza w SQL normalizację, wkłady, IPT oraz transformację geometrii.
         verify_grid(connection, res, layers, model, weights)
         grid_report = {'resolution': res, 'cells': len(records), 'criteria': model['denominator'],
                        'nonzero_weights': nonzero, 'ipt_min': min(model['scores']), 'ipt_max': max(model['scores']),
@@ -167,15 +181,19 @@ def analyze(connection, config, config_hash):
                        'max_sign_changes_one_weight': max((s['sign_changes'] for s in variation['scenarios']), default=0),
                        'min_spearman_one_weight': min((s['spearman'] for s in variation['scenarios'] if s['spearman'] is not None), default=None),
                        'verified_normalization_scores_and_transform': True}
+        # Dodaje jeden element na końcu listy.
         report['grids'].append(grid_report)
         print(json.dumps(grid_report, ensure_ascii=False), flush=True)
+    # SQL: odczyt, wstawianie, tworzenie obiektów bazy.
     q(connection, 'CREATE TABLE przejezdnosc.powiat AS SELECT geom FROM wyniki.powiat')
     q(connection, 'CREATE TABLE przejezdnosc.model (dokument jsonb NOT NULL)')
     q(connection, 'INSERT INTO przejezdnosc.model VALUES (%s)', (Json(report, dumps=lambda value: json.dumps(value, default=str)),))
     return report
 
 
+# Zapisuje raporty JSON/CSV i wynikowy GeoPackage.
 def export_results(connection, folder, report, config_bytes):
+    # Tworzy katalog; parents=True tworzy brakujące katalogi nadrzędne.
     folder.mkdir(parents=True, exist_ok=True)
     (folder/'weryfikacja_przejezdnosc.json').write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding='utf-8')
     (folder/'wagi_modelu.json').write_bytes(config_bytes)
@@ -195,6 +213,7 @@ def export_results(connection, folder, report, config_bytes):
         subprocess.run(command, check=True)
 
 
+# Uruchamia główny przebieg programu.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=DEFAULT_CONFIG)
@@ -204,9 +223,11 @@ def main():
         raise RuntimeError('Analiza jest przeznaczona dla ENVIRONMENT=env-test.')
     content = args.config.read_bytes()
     config = json.loads(content)
+    # Łączy zdarzenia interfejsu z funkcjami obsługi.
     with psycopg2.connect(connect_timeout=15) as connection:
         report = analyze(connection, config, hashlib.sha256(content).hexdigest())
     # Eksport z blokadą importu: raport i geometrie pochodzą z tej samej publikacji.
+    # Łączy zdarzenia interfejsu z funkcjami obsługi.
     if args.export_dir:
         with psycopg2.connect(connect_timeout=15) as connection:
             if not q(connection, "SELECT pg_try_advisory_xact_lock(hashtext('psip_lab2_bdot'))")[0][0]:
@@ -215,8 +236,10 @@ def main():
             if saved['created_utc'] != report['created_utc']:
                 raise RuntimeError('Wynik został zastąpiony przed eksportem. Uruchom ponownie.')
             export_results(connection, args.export_dir, report, content)
+    # Wypisuje komunikat na wyjściu programu.
     print('Gotowe: obliczenia EPSG:2180, geometria wynikowa EPSG:3857.', flush=True)
 
 
+# Uruchamia program przy bezpośrednim wywołaniu pliku.
 if __name__ == '__main__':
     main()

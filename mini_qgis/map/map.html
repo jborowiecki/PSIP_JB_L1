@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: qrc: data:; script-src 'self' file: qrc:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org">
+<title>Mapa powiatu sochaczewskiego</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css"><link rel="stylesheet" href="map.css">
+</head><body>
+<div id="map" aria-label="Interaktywna mapa powiatu sochaczewskiego"></div>
+<div id="notice" role="status">Przygotowywanie mapy…</div>
+<div class="north" title="Północ geograficzna"><b>N</b><span>↑</span></div>
+<div id="source" class="source-chip">Dane projektu</div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="map.js"></script>
+</body></html>
