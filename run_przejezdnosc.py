@@ -8,6 +8,7 @@ import subprocess
 from configure_qgis_postgis import prepare_connection
 
 
+# Uruchamia główny przebieg programu.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path)
@@ -21,6 +22,7 @@ def main():
     details = json.loads(subprocess.check_output(['docker','inspect',container], text=True))[0]
     config = dict(value.split('=',1) for value in details['Config']['Env'] if '=' in value)
     env = os.environ.copy()
+    # Wywołuje funkcję lub metodę env.update.
     env.update(PGHOST=container, PGPORT='5432', PGUSER=config['POSTGRES_USER'],
                PGDATABASE=config['POSTGRES_DB'], PGPASSWORD=config['POSTGRES_PASSWORD'], ENVIRONMENT='env-test')
     image = 'psip-jb-przejezdnosc-python'
@@ -42,8 +44,10 @@ def main():
                             '--folder',str(output)], cwd=root, check=True)
         else:
             print('Eksport gotowy. Do utworzenia projektu QGIS uruchom qgis/create_przejezdnosc_project.py w Pythonie QGIS.')
+    # Wypisuje komunikat na wyjściu programu.
     print(f'Wyniki analizy: {output}')
 
 
+# Uruchamia program przy bezpośrednim wywołaniu pliku.
 if __name__ == '__main__':
     main()

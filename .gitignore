@@ -14,3 +14,9 @@ data/bdot/
 qgis/*.gpkg
 qgis/*.gpkg-*
 qgis/przejezdnosc/
+
+# Lokalne kopie, wyniki kontroli i narzędzia pomocnicze do obrony.
+/.psip_opisy_backups/
+/.qa_login_temp/
+/qa/
+/tools/

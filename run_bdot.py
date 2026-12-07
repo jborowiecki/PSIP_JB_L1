@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 
+# Uruchamia główny przebieg programu.
 def main():
     root = Path(__file__).resolve().parent
     container = 'remote-db-env-test-postgis-1'
@@ -25,5 +26,6 @@ def main():
     subprocess.run(command + [image, 'python', '/app/verify_bdot.py'], cwd=root, env=env, check=True)
 
 
+# Uruchamia program przy bezpośrednim wywołaniu pliku.
 if __name__ == '__main__':
     main()
