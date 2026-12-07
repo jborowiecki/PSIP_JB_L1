@@ -1,0 +1,5 @@
+/* Arkusz przygotowany do przyszłego wdrożenia. Przycisk motywu jest oznaczony jako niezaimplementowany. */
+QWidget { background:#17231d; color:#dce9df; font-family:'Segoe UI'; font-size:10pt; }
+QToolBar,QDockWidget,QStatusBar,QDialog { background:#1d2c23; border-color:#34483a; }
+QLineEdit,QComboBox,QTreeWidget,QScrollArea { background:#24362b; color:#dce9df; border:1px solid #405a47; }
+QPushButton,QToolButton { background:#2c4334; color:#e4f0e7; border:1px solid #4a6653; border-radius:6px; padding:8px; }
