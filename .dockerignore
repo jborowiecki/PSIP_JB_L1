@@ -10,3 +10,8 @@ venv
 *.pgpass
 qgis
 data/bdot
+.psip_opisy_backups
+.qa_login_temp
+qa
+tools
+.run

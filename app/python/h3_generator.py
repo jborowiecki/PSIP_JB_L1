@@ -6,6 +6,7 @@ import h3
 from osgeo import ogr, osr
 
 
+# Wczytuje granicę obszaru i przelicza ją do WGS 84.
 def read_area(path):
     source = ogr.Open(str(path))
     if source is None:
@@ -18,6 +19,7 @@ def read_area(path):
     reference.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     target = osr.SpatialReference()
     target.ImportFromEPSG(4326)
+    # Ustala tradycyjną kolejność osi GIS, czyli X,Y.
     target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     transform = osr.CoordinateTransformation(reference, target)
     polygons = []
@@ -40,6 +42,7 @@ def read_area(path):
     return {"type": "MultiPolygon", "coordinates": polygons}
 
 
+# Generuje pełne komórki H3 ze środkiem wewnątrz obszaru.
 def generate_grid(area, resolution):
     if not 0 <= resolution <= 15:
         raise ValueError("Rozdzielczość H3 poza zakresem 0–15.")
@@ -53,6 +56,7 @@ def generate_grid(area, resolution):
                "geometry": {"type": "Polygon", "coordinates": [ring]}}
 
 
+# Uruchamia główny przebieg programu.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", default="/data/powiat.shp")
@@ -68,5 +72,6 @@ def main():
         print(f"H3 {res}: {len(features)} komórek")
 
 
+# Uruchamia program przy bezpośrednim wywołaniu pliku.
 if __name__ == "__main__":
     main()
