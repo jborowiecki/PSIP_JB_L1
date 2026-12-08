@@ -5,7 +5,7 @@ Kod aplikacji znajduje się bezpośrednio w tym repozytorium.
 
 ## Uruchomienie
 
-Zainstaluj Python 3.12 i zależności zgodnie z [README.md](README.md).
+Zainstaluj Python 3.12 i zależności zgodnie z [README.md](../README.md).
 Uruchamiaj `python main.py` z katalogu repozytorium, używając interpretera,
 w którym zainstalowano `mini_qgis/requirements.txt`.
 
