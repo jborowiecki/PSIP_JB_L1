@@ -41,7 +41,10 @@ class AnalysisStyleTests(unittest.TestCase):
 
     def test_identical_to_original_model_on_real_project(self):
         project=load_project()
-        layer=deepcopy(next(l for l in project['layers'] if l['id']=='h3_r7'))
+        source=next((l for l in project['layers'] if l['id']=='h3_r7'), None)
+        if source is None:
+            self.skipTest('Brak lokalnego GeoPackage wyników; test integracyjny wymaga pełnych danych.')
+        layer=deepcopy(source)
         expected=[f['properties']['ipt'] for f in layer['geojson']['features']]
         criteria=default_criteria();metrics=metric_fields(layer['geojson']['features'],criteria)
         maxima={field:max(f['properties'][field] for f in layer['geojson']['features']) for _,field in metrics}

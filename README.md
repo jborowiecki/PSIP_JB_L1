@@ -46,7 +46,7 @@ Wygenerowane duże zbiory danych nie są dołączane do repozytorium.
 | `data/` | Granica powiatu; pobrane BDOT są ignorowane przez Git |
 | `qgis/` | Skrypty konfiguracji projektów QGIS Desktop |
 | `tests/` | Testy modelu IPT i miar przestrzennych |
-| `.github/workflows/` | Uruchamianie i zatrzymywanie zdalnego środowiska |
+| `.github/workflows/` | Testy CI oraz uruchamianie i zatrzymywanie zdalnego środowiska |
 
 ## Dokumentacja i testy
 
@@ -70,8 +70,15 @@ działającej bazy. Polecenia integracyjne QtWebEngine są opisane w `MINI_QGIS.
 ## Gałęzie
 
 Zmiany powstają na `env-test`, następnie są scalane do `env-qa` i `main` przez
-pull requesty. Push do tych gałęzi uruchamia workflow zdalnego środowiska,
-wymagający skonfigurowanego runnera `self-hosted` i sekretów GitHub Environments.
+pull requesty. Workflow `CI` sprawdza aplikację, logowanie, eksport, model IPT,
+narzędzia mapy i konfigurację Compose po pushu i przy pull requeście.
+Testy działają na runnerach GitHuba i nie wymagają własnego serwera ani sekretów.
+
+Wdrożenie bazy jest osobnym etapem po udanym CI dla pushu. Jest domyślnie
+pomijane, dopóki administrator nie włączy `ENABLE_REMOTE_DATABASE=true`.
+Wymaga własnego runnera Linux i konfiguracji środowisk. Start i zatrzymanie
+tej samej bazy korzystają ze wspólnej blokady. Konfiguracja oraz wymagane
+kontrole przed scaleniem są opisane w [CI_CD.md](CI_CD.md).
 
 ## Uczestnicy wcześniejszego ćwiczenia Git
 
