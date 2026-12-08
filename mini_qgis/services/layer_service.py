@@ -1,4 +1,5 @@
 """Odczyt istniejącego GeoPackage lub granicy SHP, bez importu i zapisu GIS."""
+from contextlib import closing
 import json
 import math
 import os
@@ -74,7 +75,7 @@ def load_project(data_path=None):
     candidate = Path(candidate).expanduser().resolve()
     if candidate.exists():
         try:
-            with sqlite3.connect(candidate.as_uri() + '?mode=ro', uri=True) as connection:
+            with closing(sqlite3.connect(candidate.as_uri() + '?mode=ro', uri=True)) as connection:
                 definitions = [('h3_r9', 'Przejezdność · H3 r9', False, 'ipt'),
                                ('h3_r8', 'Przejezdność · H3 r8', True, 'ipt'),
                                ('h3_r7', 'Przejezdność · H3 r7', False, 'ipt'),

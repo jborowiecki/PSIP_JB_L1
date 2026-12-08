@@ -1,4 +1,5 @@
 """Local vector import, point export and the project's original passability model."""
+from contextlib import closing
 import json
 import math
 import sqlite3
@@ -33,7 +34,7 @@ def import_vector(filename, table=None, source_crs=None, encoding='utf-8'):
     suffix = path.suffix.lower()
     # Łączy zdarzenia interfejsu z funkcjami obsługi.
     if suffix == '.gpkg':
-        with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+        with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as conn:
             layer = read_layer(conn, table, table, True, 'vector')
         layer['id'] = 'user_' + uuid.uuid4().hex
         return layer

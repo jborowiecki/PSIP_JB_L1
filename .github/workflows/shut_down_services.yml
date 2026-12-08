@@ -12,24 +12,52 @@ on:
           - env-qa
           - main
 
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   stop-db:
-    runs-on: self-hosted
+    if: vars.ENABLE_REMOTE_DATABASE == 'true'
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 10
+
+    concurrency:
+      group: database-${{ inputs.environment }}
+      cancel-in-progress: false
 
     environment:
       name: ${{ inputs.environment }}
 
+    env:
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
+      ENVIRONMENT: ${{ inputs.environment }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.environment }}
+          persist-credentials: false
+
+      - name: Validate configuration
+        run: |
+          : "${POSTGRES_USER:?Missing POSTGRES_USER environment secret}"
+          : "${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD environment secret}"
+          : "${POSTGRES_DB:?Missing POSTGRES_DB environment secret}"
+          : "${POSTGRES_PORT:?Missing POSTGRES_PORT environment secret}"
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" config --quiet
 
       - name: Stop PostGIS
         run: |
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ inputs.environment }} \
-            down
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" down
 
       - name: Verify
         run: |
-          docker ps -a
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" ps --all
