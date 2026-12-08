@@ -1,82 +1,72 @@
 name: Start Remote Database
 
 on:
-  push:
-    branches:
-      - env-test
-      - env-qa
-      - main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [env-test, env-qa, main]
   workflow_dispatch:
 
-concurrency:
-  group: database-${{ github.ref_name }}
-  cancel-in-progress: false
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   start-db:
-    runs-on: self-hosted
-
+    # Enable only after registering an online Linux runner and environment secrets.
+    if: >-
+      vars.ENABLE_REMOTE_DATABASE == 'true' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        contains(fromJSON('["env-test","env-qa","main"]'), github.ref_name)) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'))
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 45
     environment:
-      name: ${{ github.ref_name }}
-
+      name: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+    concurrency:
+      group: database-${{ github.event.workflow_run.head_branch || github.ref_name }}
+      cancel-in-progress: false
     env:
       POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
       POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
       POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
-      ENVIRONMENT: ${{ github.ref_name }}
-
+      ENVIRONMENT: ${{ github.event.workflow_run.head_branch || github.ref_name }}
     steps:
-      - name: Checkout
+      - name: Checkout tested commit
         uses: actions/checkout@v4
-
-      - name: Start PostGIS
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Validate configuration
         run: |
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            up -d --build --wait postgis
-
+          : "${POSTGRES_USER:?Missing POSTGRES_USER environment secret}"
+          : "${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD environment secret}"
+          : "${POSTGRES_DB:?Missing POSTGRES_DB environment secret}"
+          : "${POSTGRES_PORT:?Missing POSTGRES_PORT environment secret}"
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" config --quiet
+      - name: Start PostGIS
+        run: docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" up -d --build --wait postgis
       - name: Generate and load H3 grids
         run: |
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            build python
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python
-
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" build python
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python
       - name: Load BDOT10K and aggregate in EPSG 2180
-        if: github.ref_name == 'env-test'
+        if: env.ENVIRONMENT == 'env-test'
         run: |
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python python /tests/test_bdot_metrics.py
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python python /app/bdot.py
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python python /app/verify_bdot.py
-
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python python /tests/test_bdot_metrics.py
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python python /app/bdot.py
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python python /app/verify_bdot.py
       - name: Calculate terrain passability in EPSG 2180
-        if: github.ref_name == 'env-test'
+        if: env.ENVIRONMENT == 'env-test'
         run: |
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python python /tests/test_passability_model.py
-          docker compose \
-            -f docker-compose-remote.yml \
-            -p remote-db-${{ github.ref_name }} \
-            run --rm python python /app/przejezdnosc.py
-
-      - name: Show running containers
-        run: |
-          docker ps
-          docker volume ls | grep remote-db || true
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python python /tests/test_passability_model.py
+          docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" run --rm python python /app/przejezdnosc.py
+      - name: Show environment containers
+        if: always()
+        run: docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" ps --all

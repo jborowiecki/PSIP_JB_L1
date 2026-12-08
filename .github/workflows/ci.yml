@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [env-test, env-qa, main]
+  pull_request:
+    branches: [env-test, env-qa, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Mini QGIS tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: mini_qgis/requirements*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: python -m pip install -r mini_qgis/requirements-dev.txt
+      - name: Check dependencies
+        run: python -m pip check
+      - name: Test application, login, export and database dialogs
+        run: python -m unittest discover -s mini_qgis/tests -p "test_*.py" -v
+      - name: Test passability model
+        run: python -m unittest discover -s tests -p "test_passability_model.py" -v
+      - name: Test map tools
+        run: node mini_qgis/tests/test_measure_events.cjs
+
+  compose:
+    name: Compose configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate remote environments without starting containers
+        shell: bash
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-validation-only
+          POSTGRES_DB: ci
+          POSTGRES_PORT: '55432'
+        run: |
+          for target in env-test env-qa main; do
+            ENVIRONMENT="$target" docker compose -f docker-compose-remote.yml -p "remote-db-$target" config --quiet
+          done

@@ -6,12 +6,15 @@ from pathlib import Path
 
 from mini_qgis.services.layer_service import load_project
 from mini_qgis.services.editing_service import import_vector, recalculate, save_points
+from mini_qgis.tests.fixtures import create_analysis_fixture
 
 class FeatureTests(unittest.TestCase):
     # Wyznaczam cls.project: wywołuje funkcję lub metodę load_project.
     @classmethod
     def setUpClass(cls):
-        cls.project=load_project()
+        cls.folder=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        cls.project=load_project(create_analysis_fixture(cls.folder.name))
 
     # Testuje zachowanie: original model is preserved; nie jest funkcją normalnego działania aplikacji.
     def test_original_model_is_preserved(self):
