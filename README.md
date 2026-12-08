@@ -46,14 +46,15 @@ Wygenerowane duże zbiory danych nie są dołączane do repozytorium.
 | `data/` | Granica powiatu; pobrane BDOT są ignorowane przez Git |
 | `qgis/` | Skrypty konfiguracji projektów QGIS Desktop |
 | `tests/` | Testy modelu IPT i miar przestrzennych |
+| `docs/` | Instrukcja aplikacji, materiały laboratoryjne i dokumentacja CI |
 | `.github/workflows/` | Testy CI oraz uruchamianie i zatrzymywanie zdalnego środowiska |
 
 ## Dokumentacja i testy
 
-- [Obsługa Mini QGIS i testy aplikacji](MINI_QGIS.md)
-- [Siatki H3 i laboratorium 2](LAB2.md)
-- [Pobieranie i przetwarzanie BDOT10K](BDOT10K.md)
-- [Model przejezdności i analiza wrażliwości](PRZEJEZDNOSC.md)
+- [Obsługa Mini QGIS i testy aplikacji](docs/MINI_QGIS.md)
+- [Siatki H3 i laboratorium 2](docs/LAB2.md)
+- [Pobieranie i przetwarzanie BDOT10K](docs/BDOT10K.md)
+- [Model przejezdności i analiza wrażliwości](docs/PRZEJEZDNOSC.md)
 
 Testy aplikacji, z dodatkowym środowiskiem testowym:
 
@@ -65,7 +66,7 @@ Testy aplikacji, z dodatkowym środowiskiem testowym:
 
 Test `tests/test_bdot_metrics.py` wymaga działającego PostGIS i zależności kontenera
 obliczeniowego. Testy połączeń GUI używają kontrolowanych odpowiedzi i nie wymagają
-działającej bazy. Polecenia integracyjne QtWebEngine są opisane w `MINI_QGIS.md`.
+działającej bazy. Polecenia integracyjne QtWebEngine są opisane w [instrukcji Mini QGIS](docs/MINI_QGIS.md).
 
 ## Gałęzie
 
@@ -78,7 +79,7 @@ Wdrożenie bazy jest osobnym etapem po udanym CI dla pushu. Jest domyślnie
 pomijane, dopóki administrator nie włączy `ENABLE_REMOTE_DATABASE=true`.
 Wymaga własnego runnera Linux i konfiguracji środowisk. Start i zatrzymanie
 tej samej bazy korzystają ze wspólnej blokady. Konfiguracja oraz wymagane
-kontrole przed scaleniem są opisane w [CI_CD.md](CI_CD.md).
+kontrole przed scaleniem są opisane w [dokumentacji CI/CD](docs/CI_CD.md).
 
 ## Uczestnicy wcześniejszego ćwiczenia Git
 
